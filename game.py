@@ -4,10 +4,11 @@ from UnitDB import UnitDB
 from UnitDB import TechDB
 from UnitDB import FactionUnits
 import numpy as np
-import random,operator,json,copy,os,sys
+import random,operator,json,copy,os,sys, time
 #os.chdir(os.path.dirname(sys.argv[0]))
 import methods, Computer, settings
 from json import JSONEncoder
+from sqlitedict import SqliteDict
 
 startingspots = [[0,0],[9,9], [9,0]]
 board_y = 10
@@ -667,44 +668,50 @@ class Game:
     #Saves current states of units into states file
     #Previously added the refresh tag to states file to indicate a refresh needs to be sent to client
     def addIndicatorsToStateFile(self):
-        #text = ""
-        #for playerNum in self.units:
-        #    text += "%srefresh" % playerNum
+        db_path = Path(f"savefiles/states/game_{self.id}.sqlite")
 
-        
-        try:
-            with open(Path("savefiles/states/game_%s.json" % self.id), "r+") as f:
-                #print("file111",f.read())
-                data = json.load(f)
-                #data["refresh"] = text
+        with SqliteDict(db_path, autocommit=False) as db:
+            db["turn"] = self.turn
+            db["went"] = self.went
+            for playerNum in self.units:
+                for unit in self.units[playerNum]:
+                    key = f"{playerNum}:{unit.UnitID}"
+                    
+                    if unit.state is None:
+                        # Remove dead/inactive units from the save if they exist
+                        if key in db:
+                            del db[key]
+                        continue
+                        
+                    new_val = self.shortConvertToString(unit)
+                    
+                    # Optimization: Only write to SQLite if the unit actually changed
+                    if db.get(key) != new_val:
+                        db[key] = new_val
 
-                data["turn"] = self.turn
-                data["went"] = self.went
-                for playerNum in self.units:
-                    data[str(playerNum)] = {}
-                    for unit in self.units[playerNum]:
-                        if unit.state == None:
-                            continue
-                        data[str(playerNum)][unit.UnitID] = self.shortConvertToString(unit)
-
-                f.truncate(0)
-                f.seek(0)
-                json.dump(data, f)
-        except:
-            with open(Path("savefiles/states/game_%s.json" % self.id), "w") as f:
-                f.write('{"turn": 0}')
+            for key, value in db.items():
+                print(f"{key}: {value}")
+            # Writes all changes in one fast, atomic transaction
+            db.commit()
 
     #Retrieves states from state file and applies it to self
     def applyStates(self):
-        with open(Path("savefiles/states/game_%s.json" % self.id), "r") as f:
-            data = json.load(f)
-            for key in data:
+        db_path = Path(f"savefiles/states/game_{self.id}.sqlite")
+    
+        with SqliteDict(db_path) as db:
+            for key, state in db.items():
+                # Skip non-unit keys (like "turn" or "went") without throwing exceptions
+                if ":" not in key:
+                    continue
+                    
                 try:
-                    if int(key) in self.units:
-                        for unitID in data[key]:
-                            self.setState(int(key),"%s:%s"%(unitID, data[key][unitID]))
-                except:
-                    print("key failed",key)
+                    player_str, unitID = key.split(":", 1)
+                    player = int(player_str)
+                    
+                    if player in self.units:
+                        self.setState(player, f"{unitID}:{state}")
+                except Exception as e:
+                    print("key failed", key, e)
 
     def clearNeutralStates(self):
         if ("neutral" in self.units):
@@ -1428,7 +1435,6 @@ class Game:
     def saveGame(self):#savefiles/games/
         #Path("source_data/text_files/raw_data.txt")
         
-        #with open('savefiles\\games\\game_%s.txt' % self.id, 'w') as f:
         for i in self.units:
             for j in range(len(self.units[i])):
                 if self.units[i][j].state == "attack" and ((type(self.units[i][j].stateData) == Unit) or (type(self.units[i][j].stateData) == UnitMaker)):
@@ -1436,25 +1442,25 @@ class Game:
                 elif self.units[i][j].state == "heal" and ((type(self.units[i][j].stateData) == Unit) or (type(self.units[i][j].stateData) == UnitMaker)):
                     self.units[i][j].stateData = self.units[i][j].stateData.UnitID
 
-        with open(Path("savefiles/games/game_%s.txt" % self.id), 'w') as f:
+        final_path = Path(f"savefiles/games/game_{self.id}.txt")
+        temp_path = Path(f"savefiles/games/game_{self.id}.tmp")
+
+        with open(temp_path, 'w') as f:
             f.write(self.getJSON())
-        
-        clearAndReWrite = False
-        
-        with open(Path("savefiles/games/game_%s.txt" % self.id), 'r') as f:
+            f.flush()
+            os.fsync(f.fileno())
+
+        # Retry up to 10 times if Windows/another request momentarily locks the target file
+        for attempt in range(10):
             try:
-                if (f.read() != self.getJSON()):
-                    clearAndReWrite = True
-            except:
-                print("An exception occurred")
-                clearAndReWrite = True
-        
-        if clearAndReWrite:
-            with open(Path("savefiles/games/game_%s.txt" % self.id), 'r+') as f:
-                f.truncate(0)
-            with open(Path("savefiles/games/game_%s.txt" % self.id), 'w') as f:
-                f.write(self.getJSON())
-            print("REQ WROTE THE DEAL")
+                os.replace(temp_path, final_path)
+                break
+            except PermissionError:
+                if attempt == 9:
+                    if temp_path.exists():
+                        os.remove(temp_path)
+                    raise
+                time.sleep(0.05)  # Wait 50ms for the reader to close the file
     
     def newUnit(self, pos = [0,0], name = 'soldier', parent= None, score = -1):
         self.currentUnitID += 1
@@ -1514,28 +1520,14 @@ class GameMaker(Game):
                     self.units[i][j].stateData = new
 
 #Saves action from client into state file
-def stateStuff(id = 2,player = 0, received = ":::"):
-    data = None
+def stateStuff(id=2, player=0, received=":::"):
+    # split(":", 1) safely extracts the first token and keeps remaining colons in 'state'
+    unitID, state = received.split(":", 1)
+    key = f"{player}:{unitID}"
 
-    try:
-        with open(Path("savefiles/states/game_%s.json" % id), "r") as f:
-            data = json.load(f)
-    except:
-        print("there was an exception")
-        pass
-
-    if data == None:
-        print("panik")
-        data = {}
+    db_path = Path(f"savefiles/states/game_{id}.sqlite")
     
-    if str(player) not in data:
-        data[str(player)] = {}
-
-    
-    unitID = received[:received.find(":")]
-    state = received[received.find(":")+1:]
-
-    data[str(player)][unitID] = state
-
-    with open(Path("savefiles/states/game_%s.json" % id), 'w') as f:
-        json.dump(data, f)
+    # Opening with 'with' automatically commits on exit and closes the connection
+    with SqliteDict(db_path, autocommit=False) as db:
+        db[key] = state
+        db.commit()

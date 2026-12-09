@@ -33,6 +33,7 @@ from flask_login import (
     login_required,
     current_user,
 )
+from sqlitedict import SqliteDict
 
 app = Flask(__name__)
 login_manager = LoginManager()
@@ -218,21 +219,37 @@ def get_states():
 @app.route('/get_states/<game_id>/<turn>')
 @login_required
 def get_states2(game_id, turn):
-    player = "0"
+    db_path = Path(f"savefiles/states/game_{game_id}.sqlite")
+    
+    if not db_path.exists():
+        return "{}"
+
     try:
-        with open(Path("savefiles/states/game_%s.json" % game_id), "r+") as text_file:
-            out = text_file.read()
-            if out.find('"turn": %s' % turn) == -1: #Indicator in states file that player hasn't recieved updated version yet
+        # flag='r' opens SQLite in read-only mode so polling never blocks writers
+        with SqliteDict(db_path, flag='r') as db:
+            # Check turn directly without string-searching a giant text blob
+            saved_turn = db.get("turn")
+            if str(saved_turn) != str(turn):
                 print("wrong turn. Updating")
-                CurrentGame = ""
                 try:
-                    with open(Path("savefiles/games/game_%s.txt" % game_id), 'r') as f:
+                    with open(Path(f"savefiles/games/game_{game_id}.txt"), 'r') as f:
                         CurrentGame = GameMaker(f.read())
                         return CurrentGame.getJSON()
-                except:
-                    print("panik545")
-                    return "" #This means not good,could not open file
-            return out
+                except Exception as e:
+                    print("panik545", e)
+                    return ""
+
+            # Reconstruct the exact nested dictionary your frontend expects
+            data = {}
+            for key, val in db.items():
+                if ":" in key:
+                    player, unitID = key.split(":", 1)
+                    data.setdefault(player, {})[unitID] = val
+                else:
+                    data[key] = val
+
+            return json.dumps(data)
+
     except Exception as e:
         print(str(e))
         return "{}"
@@ -246,11 +263,14 @@ def finish_turn(game_id):
 
 @app.route('/done/<game_id>/<this_player>')
 def done(game_id, this_player):
-    with open(Path("savefiles/games/game_%s.txt"%game_id), 'r') as f:
-        CurrentGame = GameMaker(f.read())
-        CurrentGame.playerDone(int(this_player))
-        CurrentGame.saveGame()
-        return CurrentGame.getJSON()
+    with open(Path(f"savefiles/games/game_{game_id}.txt"), 'r') as f:
+        raw_data = f.read()
+
+    # The file is now closed! Safe to modify and overwrite it below.
+    CurrentGame = GameMaker(raw_data)
+    CurrentGame.playerDone(int(this_player))
+    CurrentGame.saveGame()
+    return CurrentGame.getJSON()
 
 @app.route('/action/<game_id>', methods=['GET', 'POST'])
 def action(game_id):
