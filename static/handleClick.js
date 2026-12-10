@@ -328,6 +328,7 @@ function handleClick(xPos,yPos) {
                 console.log("clicked on a move")
                 selected.stateData = [x,y]
                 selected.state = 'move'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'move',[x,y]))
                 clearSelected();
                 drawBoard();
@@ -337,6 +338,7 @@ function handleClick(xPos,yPos) {
                 console.log("clicked on a transport")
                 selected.stateData = [x,y]
                 selected.state = 'move'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'move',[x,y]))
                 clearSelected();
                 drawBoard();
@@ -348,6 +350,7 @@ function handleClick(xPos,yPos) {
                 //selected.stateData.unshift([x,y])     
                 selected.stateData = [[x,y],tempStateData]       
                 selected.state = 'build'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'build',selected.stateData))
                 clearSelected();
                 drawBoard();
@@ -358,6 +361,7 @@ function handleClick(xPos,yPos) {
                 //selected.stateData.unshift([x,y])     
                 selected.stateData = [[x,y],tempStateData]          
                 selected.state = 'transport'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'transport',selected.stateData))
                 clearSelected();
                 drawBoard();
@@ -369,6 +373,7 @@ function handleClick(xPos,yPos) {
                 selected.stateData = getAnyUnitFromPos(x,y)      
                 console.log(selected.stateData)    
                 selected.state = 'attack'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'attack',selected.stateData))
                 clearSelected();
                 drawBoard();
@@ -379,6 +384,7 @@ function handleClick(xPos,yPos) {
                 selected.stateData = getUnitFromPos(this_player,x,y)      
                 console.log(selected.stateData)    
                 selected.state = 'heal'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'heal',selected.stateData))
                 clearSelected();
                 drawBoard();
@@ -389,6 +395,7 @@ function handleClick(xPos,yPos) {
                 selected.stateData = getUnitFromPos(this_player,x,y)      
                 console.log(selected.stateData)    
                 selected.state = 'resupply'
+                selected.onset = true
                 sendToServer(convertToStr(selected,'resupply',selected.stateData))
                 clearSelected();
                 drawBoard();

@@ -199,6 +199,8 @@ function loadGame() {
 
 //Takes state data and applies it to current Game
 function setState(data) {
+    
+    
     let split = data.split(':')
     let unit = getUnitByID(split[0])
     if (unit == null) { //Unit doesn't exist (incorrect state file I think)
@@ -209,6 +211,13 @@ function setState(data) {
     }
     let state = split[1]
     let stateData = split[2]
+    let onset = false
+
+    if (state[0] == "!") {
+        onset = true
+        state = state.slice(1)
+    }
+
     if (state == 'move') {
         stateData = [parseInt(split[2]),parseInt(split[3])]
     } else if (state == 'attack') {
@@ -228,6 +237,7 @@ function setState(data) {
 
     unit.state = state
     unit.stateData = stateData
+    unit.onset = onset
 }
 
 //Gets state data and updates game if a gameobject is sent here from server
@@ -1026,8 +1036,14 @@ function drawStateLine(unit) { //As in "action state" (draws the line correspond
         
         //Black line and sqaure (for outline)
         context.strokeStyle = "#000000";
-        context.lineWidth = size * .25;
         context.fillStyle = "#000000";
+        if (unit.onset) {
+            context.lineWidth = size * .25;
+            context.setLineDash([]);
+        } else {
+            context.setLineDash([size * .2, size * .1]);
+            context.lineWidth = size * .2;
+        }
 
         let halfSize = size / 2; //Used to center the line in the middle of square
 
@@ -1045,7 +1061,12 @@ function drawStateLine(unit) { //As in "action state" (draws the line correspond
 
         //Colored line and square
         context.strokeStyle = color;
-        context.lineWidth = size * .21;
+        
+        if (unit.onset) {
+            context.lineWidth = size * .21;
+        } else {
+            context.lineWidth = size * .16;
+        }
 
         context.fillStyle = color;
 
@@ -1246,7 +1267,7 @@ function drawUnit(player, unit) {
 
     let img = getUnitImage(player, unit.name);
 
-    if (img != null) {
+    if (img != null && typeof img != undefined) {
         //Outline unit if they still need to be given an action
         if (player == this_player && actionableUnits.indexOf(unit.UnitID) != -1){//checkActionable(unit)) {
             img = getOutlinedUnitImage(player, unit.name)
@@ -1282,6 +1303,7 @@ function drawGhost(ghost) {
 
 function drawUnitHealth(player, unit) {
     context.fillStyle = "white";
+    if (unit.maxHealth > unit.health) context.fillStyle = "#ff9898";
     context.strokeText(unit.health, size * unit.position[0] + size + x_offset, size * unit.position[1] + size + y_offset);
     context.fillText(unit.health, size * unit.position[0] + size + x_offset, size * unit.position[1] + size + y_offset);
 }

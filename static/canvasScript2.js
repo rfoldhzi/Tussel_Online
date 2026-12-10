@@ -194,7 +194,11 @@ function getOutlinedUnitImage(player, name) {
     if (UnitDB[name].baseUnit != undefined) {
         name = UnitDB[name].baseUnit
     }
-    return highlightUnitImages[player][name]
+    if (highlightUnitImages[player][name]) {
+        return highlightUnitImages[player][name]
+    } else {
+        return getUnitImage(player,name)
+    }
 }
 
 function getUnitImage(player, name) {

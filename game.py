@@ -572,6 +572,8 @@ class Game:
         unit = self.getUnitFromID(split[0])
         state = split[1]
         stateData = split[2]
+        if state[0] == "!": # Extra character to indicate this is a player set state
+            state = state[1:]
         if state == 'move':
             stateData = [int(split[2]),int(split[3])]
         elif state == 'attack':
@@ -1424,8 +1426,12 @@ class Game:
 
         for i in self.units:
             for u in self.units[i]:
-                pass#u.state = None
-                #u.stateData = None
+                pass
+                # u.state = None
+                # u.stateData = None
+            
+        # for player in self.units:
+            # Computer.CurrentAI(self,player)
 
         self.saveGame()
         self.addIndicatorsToStateFile()
@@ -1529,5 +1535,37 @@ def stateStuff(id=2, player=0, received=":::"):
     
     # Opening with 'with' automatically commits on exit and closes the connection
     with SqliteDict(db_path, autocommit=False) as db:
-        db[key] = state
+        db[key] = "!"+state
         db.commit()
+
+    return
+
+    if str(player) not in data:
+        data[str(player)] = {}
+
+    
+    unitID = received[:received.find(":")]
+    state = received[received.find(":")+1:]
+
+    data[str(player)][unitID] = "!"+state
+
+    with open(Path("savefiles/states/game_%s.json" % id), 'w') as f:
+        json.dump(data, f)
+
+    return
+    with open(Path("savefiles/states/game_%s.json" % id), "a") as myfile:
+        myfile.write("}12]}")
+
+    clearAndReWrite = False
+    
+    return
+    with open(Path("savefiles/states/game_%s.json" % id), 'r') as f:
+        dataNew = json.load(f)
+        if (json.dumps(dataNew) == json.dumps(data)):
+            clearAndReWrite = True
+    
+    if clearAndReWrite:
+        os.remove(Path("savefiles/states/game_%s.json" % id))
+        with open(Path("savefiles/states/game_%s.json" % id), 'w') as f:
+            json.dump(data, f)
+        print("REQ WROTE THE DEAL")

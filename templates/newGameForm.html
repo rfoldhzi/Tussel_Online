@@ -1,31 +1,45 @@
 <!DOCTYPE html>
 <html>
-    <head>
-        <link rel="icon" href="/static/assets/construction_worker.png">
-        <link rel="stylesheet" href="/static/tussleStyle.css">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-    </head>
-    <body>
-        <div style="text-align: center;">
-            <div id="middle_div" class="container py-4 text-center" style="display: inline-block; margin:0 auto; background-color: #555555">
-                <img src="/static/images/TussleLogo3.png">
 
-                <form method="POST" action="/newgame">
-                    {{ form.csrf_token }}
-                    {{ form.hidden_tag() }}
-                    {{ form.player_count.label }} {{ form.player_count(size=20) }}
-                    <div>{{ form.cloud_mode.label }} {{ form.cloud_mode(size=24) }}</div>
-                    <div>{{ form.mapType.label }} {{ form.mapType(size=24) }}</div>
-                    <div>{{ form.game_id.label }} {{ form.game_id(size=24) }}</div>
-                    <div>{{ form.players.label }} {{ form.players(size=24) }}</div>
-                    <input class="cool_button" type="submit" value="Go">
-                </form>
+<head>
+    <link rel="icon" href="/static/assets/construction_worker.png">
+    <link rel="stylesheet" href="/static/tussleStyle.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
 
-            </div>
+<body>
+    <div style="text-align: center;">
+        <div id="middle_div" class="container py-4 text-center"
+            style="display: inline-block; margin:0 auto; background-color: #555555">
+            <img src="/static/images/TussleLogo3.png">
+
+            <form method="POST" action="/newgame">
+                {{ form.csrf_token }}
+                {{ form.hidden_tag() }}
+                {{ form.player_count.label }} {{ form.player_count(size=20) }}
+                <!-- <div>{{ form.cloud_mode.label }} {{ form.cloud_mode(size=24) }}</div> -->
+                <div>
+                    <label for="cloud_mode">Cloud Mode</label>
+                    <select name="cloud_mode" id="cloud_mode">
+                        <option value="halo">Halo Wars</option>
+                        <option value="clear">Clear Sky</option>
+                        <option value="poly">Polytopia</option>
+                        <option value="sight">Sight Only</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="mapType">Map Type</label>
+                    <input id="mapType" maxlength="30" minlength="1" name="mapType" size="24" type="text" value="">
+                </div>
+                <div>{{ form.game_id.label }} {{ form.game_id(size=24) }}</div>
+                <div>{{ form.players.label }} {{ form.players(size=24) }}</div>
+                <input class="cool_button" type="submit" value="Go">
+            </form>
+
         </div>
+    </div>
 
-        
-    </body>
+
+</body>
+
 </html>
-
-
