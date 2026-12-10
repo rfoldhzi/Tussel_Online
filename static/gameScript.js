@@ -62,6 +62,18 @@ function getCount(unitName) {
     return count;
 }
 
+function findChildren(UnitID) {
+    let l = []
+    for (let player in gameObject.units) {
+        for (let unit of gameObject.units[player]) {
+            if (unit.parent === UnitID) {
+                l.push(unit)
+            }
+        }
+    }
+    return l
+}
+
 function getUnitByID(UnitID) {
     for (let player in gameObject.units) {
         for (let unit of gameObject.units[player]) {
